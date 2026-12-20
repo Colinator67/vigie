@@ -842,7 +842,7 @@ async function renderNotifSettings(el) {
 }
 
 // ---------- réglages ----------
-const BAMBU_MODELS = ["X1 Carbon", "X1", "X1E", "P1S", "P1P", "P2S", "A1", "A1 mini", "H2D", "H2S"];
+const BAMBU_MODELS = ["X1 Carbon", "X1", "X1E", "P1S", "P1P", "P2S", "A1", "A1 mini", "H2D", "H2D Pro", "H2S", "X2D"];
 async function renderSettings() {
   const sub = S.route.split("/")[1] || "";
   await refreshPrinters().catch(() => {});

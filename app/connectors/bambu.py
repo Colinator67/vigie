@@ -168,7 +168,8 @@ def parse_report(p: dict, model: str) -> dict:
     elif cancelled:
         detail = "Annulée"
     return {"status": status, "job": job, "temps": temps, "fans": fans, "light": light,
-            "slots": slots, "alarms": alarms, "detail": detail}
+            "slots": slots, "alarms": alarms, "detail": detail,
+            "nozzle_diameter": _num(p.get("nozzle_diameter"))}
 
 
 class BambuConnector(Connector):

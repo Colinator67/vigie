@@ -6,6 +6,10 @@ Côté page : `const TR = \`${location.protocol}//${location.hostname}:8792\`` ;
 `credentials: "include"` (le service vérifie le cookie de session auprès de Vigie, comme le pont 8791).
 Erreurs : statut HTTP ≠ 2xx et `{"detail": "message en français"}`.
 
+Imprimantes : toutes les Bambu Lab des profils « BBL » d'Orca (modèle Vigie → « Bambu Lab <modèle> <buse> nozzle »,
+buse lue sur l'imprimante ou forcée par `data/machines.json` : `{"<id>": {"buse": 0.6, "plateau": "Cool Plate"}}`),
+plus la Snapmaker U1 et la WonderMaker ZR Ultra. Plateau par défaut : `VIGIE_PLAQUE_DEFAUT` ou `{"defaut": {"plateau": …}}`.
+
 ## GET /trancheur
 ```json
 { "dispo": true, "version_orca": "2.4.2",

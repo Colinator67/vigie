@@ -85,11 +85,102 @@ AVERTISSEMENTS = {
 }
 
 
+# ----------------------------------------------------------------------------- Bambu Lab
+# Toutes les imprimantes Bambu Lab connues d'OrcaSlicer (profils machine du fabricant « BBL », ex. « Bambu Lab P1S
+# 0.6 nozzle ») sont lues dans les profils au lieu d'une liste en dur : un modèle ajouté par une nouvelle version
+# d'Orca apparaît tout seul. Les filaments viennent des profils compatibles avec la machine (compatible_printers).
+BBL_RX = re.compile(r"^Bambu Lab (.+?) (\d\.\d) nozzle$")
+BBL_ALIAS = {  # écritures courantes ou codes de modèle Bambu -> nom du modèle dans Orca
+    "x1c": "X1 Carbon", "x1-c": "X1 Carbon", "x1 c": "X1 Carbon", "a1m": "A1 mini", "a1-mini": "A1 mini",
+    "a1mini": "A1 mini", "h2dp": "H2D Pro", "h2d-pro": "H2D Pro", "bl-p001": "X1 Carbon", "bl-p002": "X1",
+    "c11": "P1P", "c12": "P1S", "c13": "X1E", "n1": "A1 mini", "n2s": "A1", "n7": "P2S", "o1d": "H2D", "o1s": "H2S",
+}
+BBL_FAMILLE = {"X1 Carbon": "X1C", "A1 mini": "A1M"}   # préréglages filaments vérifiés à la main (FILAMENTS)
+BBL_FILAMENTS = {  # matière -> débuts de nom des profils filament, par ordre de préférence
+    "PLA": ["Bambu PLA Basic", "Generic PLA"], "PLA Matte": ["Bambu PLA Matte", "Generic PLA"],
+    "PLA Silk": ["Bambu PLA Silk", "Generic PLA Silk", "Generic PLA"],
+    "PETG": ["Bambu PETG Basic", "Bambu PETG HF", "Generic PETG"], "ABS": ["Bambu ABS", "Generic ABS"],
+    "ASA": ["Bambu ASA", "Generic ASA"], "TPU": ["Bambu TPU 95A", "Bambu TPU 95A HF", "Generic TPU"],
+}
+_bbl_cache: dict = {}
+
+
+def bbl_machines() -> dict[str, dict[str, str]]:
+    """{"P1S": {"0.4": "Bambu Lab P1S 0.4 nozzle", "0.6": …}, …} d'après les profils d'Orca."""
+    key = ("machines", id(ORCA.profiles.index))
+    if key not in _bbl_cache:
+        out: dict[str, dict[str, str]] = {}
+        for m in ORCA.profiles.index.values():
+            if m["kind"] != "machine" or not m["selectable"] or m["vendor"] != "BBL":
+                continue
+            g = BBL_RX.match(m["name"])
+            if g:
+                out.setdefault(g.group(1), {}).setdefault(g.group(2), m["name"])
+        _bbl_cache[key] = out
+    return _bbl_cache[key]
+
+
+def bbl_model_of(p: dict) -> str | None:
+    """Modèle Bambu Lab d'une imprimante de Vigie : champ « modèle » d'abord, puis son nom."""
+    models = sorted(bbl_machines(), key=len, reverse=True)        # « A1 mini » avant « A1 », « H2D Pro » avant « H2D »
+    for txt in (str(p.get("model") or ""), str(p.get("name") or "")):
+        t = txt.lower().replace("_", " ")
+        for alias, model in BBL_ALIAS.items():
+            if re.search(rf"(?<![a-z0-9]){re.escape(alias)}(?![a-z0-9])", t) and model in models:
+                return model
+        for model in models:
+            if re.search(rf"(?<![a-z0-9]){re.escape(model.lower())}(?![a-z0-9])", t):
+                return model
+    return None
+
+
+def buse_of(machine: str) -> float:
+    g = BBL_RX.match(machine) or re.search(r"(\d\.\d) ?nozzle", machine)
+    return float(g.groups()[-1]) if g else 0.4
+
+
+def bbl_filament(machine: str, matiere: str) -> str | None:
+    """Profil filament compatible avec cette machine Bambu Lab, pour une matière (buse exacte préférée)."""
+    key = ("filament", id(ORCA.profiles.index), machine, matiere)
+    if key in _bbl_cache:
+        return _bbl_cache[key]
+    buse = f"{buse_of(machine):.1f} nozzle"
+    found = None
+    for prefix in BBL_FILAMENTS.get(matiere, []):
+        cands = []
+        for m in list(ORCA.profiles.index.values()):
+            if m["kind"] != "filament" or not m["selectable"] or not m["name"].startswith(prefix + " @"):
+                continue
+            try:
+                comp = ORCA.profiles.flatten(m["name"]).get("compatible_printers") or []
+            except oc.OrcaError:
+                continue
+            if machine in comp:
+                cands.append(m["name"])
+        if cands:
+            # buse exacte, puis profil générique (sans buse dans le nom), puis le plus court
+            found = sorted(cands, key=lambda n: (0 if buse in n else 2 if re.search(r"\d\.\d nozzle", n) else 1,
+                                                 len(n), n))[0]
+            break
+    _bbl_cache[key] = found
+    return found
+
+
 def machine_for(p: dict) -> tuple[str, str] | None:
     txt = f"{p.get('name', '')} {p.get('model', '')}".lower()
-    over = _overrides().get(str(p.get("id")))
-    if over:
+    over = _overrides().get(str(p.get("id"))) or {}
+    if over.get("machine"):
         return over["machine"], over.get("famille", "")
+    if p.get("kind") == "bambu" or "bambu" in txt:
+        model = bbl_model_of(p)
+        if model:
+            buses = bbl_machines()[model]
+            try:
+                voulue = f"{float(over.get('buse') or p.get('nozzle_diameter') or 0.4):.1f}"
+            except (TypeError, ValueError):
+                voulue = "0.4"
+            prof = buses.get(voulue) or buses.get("0.4") or next(iter(buses.values()))
+            return prof, BBL_FAMILLE.get(model, "BBL")
     for rx, prof, fam in MACHINES:
         if re.search(rx, txt):
             return prof, fam
@@ -104,12 +195,17 @@ def _overrides() -> dict:
         return {}
 
 
-def filament_for(fam: str, matiere: str) -> str:
+def filament_for(fam: str, matiere: str, machine: str = "") -> str:
     m = next((x for x in MATIERES if x.lower() == str(matiere or "PLA").strip().lower()), None)
     if not m:
         raise HTTPException(400, f"Matière inconnue : {matiere}. Choix : {', '.join(MATIERES)}.")
-    for name in FILAMENTS.get(fam, {}).get(m, []):
+    verifie = not machine or machine in {prof for _, prof, _ in MACHINES}   # préréglages en dur : buses de 0,4 seulement
+    for name in (FILAMENTS.get(fam, {}).get(m, []) if verifie else []):
         if name in ORCA.profiles.index:
+            return name
+    if machine.startswith("Bambu Lab"):
+        name = bbl_filament(machine, m)
+        if name:
             return name
     raise HTTPException(400, f"Pas de profil {m} pour cette imprimante.")
 
@@ -117,13 +213,15 @@ def filament_for(fam: str, matiere: str) -> str:
 # Plateau (surface) supposé posé sur chaque machine : c'est lui qui donne la température du lit. Sans lui le CLI
 # prend « Cool Plate » : lit à 0 °C sur la U1 (ses profils ne renseignent que hot_plate_temp), PETG/ABS refusés ailleurs.
 # Réglable par imprimante dans data/machines.json : {"1": {"machine": "...", "famille": "X1C", "plateau": "Textured PEI Plate"}}
-# Colin : PEI texturé sur toutes les machines (20/12/2026).
-PLAQUES = {"U1": ["Textured PEI Plate"], "ZR": ["Textured PEI Plate"], "X1C": ["Textured PEI Plate"],
-           "A1M": ["Textured PEI Plate"]}
+# Plateau par défaut de toutes les machines : VIGIE_PLAQUE_DEFAUT (.env), ou {"defaut": {"plateau": "..."}} dans
+# data/machines.json ; sinon PEI texturé (Colin : PEI texturé sur toutes ses machines, 20/12/2026).
+PLAQUE_DEFAUT = os.environ.get("VIGIE_PLAQUE_DEFAUT", "").strip() or "Textured PEI Plate"
+PLAQUES: dict[str, list[str]] = {}       # famille -> plateau, si une famille doit différer du défaut
 PLAQUE_CLE = {"Textured PEI Plate": "textured_plate_temp", "High Temp Plate": "hot_plate_temp",
-              "Engineering Plate": "eng_plate_temp", "Cool Plate": "cool_plate_temp"}
+              "Engineering Plate": "eng_plate_temp", "Cool Plate": "cool_plate_temp",
+              "Supertack Plate": "supertack_plate_temp"}
 PLAQUE_NOM = {"Textured PEI Plate": "PEI texturé", "High Temp Plate": "PEI lisse (haute temp.)",
-              "Engineering Plate": "Engineering", "Cool Plate": "Cool Plate"}
+              "Engineering Plate": "Engineering", "Cool Plate": "Cool Plate", "Supertack Plate": "Cool Plate SuperTack"}
 
 
 def _temp(fl: dict, key: str) -> float:
@@ -139,7 +237,9 @@ def plaque_for(pid, fam: str, filaments: list[str]) -> tuple[str, int, dict]:
     """Plateau posé sur la machine, température du lit, et réglages à forcer. Les profils Snapmaker U1 ne donnent
     une température que pour le PEI lisse (hot_plate_temp) : pour le PEI texturé on reprend ces valeurs."""
     fl = [ORCA.profiles.flatten(f) for f in filaments]
-    voulu = (_overrides().get(str(pid)) or {}).get("plateau") or (PLAQUES.get(fam) or ["Textured PEI Plate"])[0]
+    ov = _overrides()
+    voulu = ((ov.get(str(pid)) or {}).get("plateau") or (ov.get("defaut") or {}).get("plateau")
+             or (PLAQUES.get(fam) or [PLAQUE_DEFAUT])[0])
     cle = PLAQUE_CLE.get(voulu, "textured_plate_temp")
     if all(_temp(f, cle) > 0 for f in fl):
         return voulu, int(max(_temp(f, cle) for f in fl)), {}
@@ -266,7 +366,7 @@ async def infos(request: Request):
         if not m:
             continue
         bed = bed_of(m[0])
-        tetes = _places(p, m[1], bed)
+        tetes = _places(p, m[1], bed, m[0])
         bed.pop("tetes")
         out.append(dict(id=p["id"], nom=p["name"], machine=m[0], famille=m[1], tetes=tetes, plateau=bed,
                         en_ligne=bool(p.get("online")), etat=p.get("status"),
@@ -499,8 +599,11 @@ async def slice_start(request: Request, body: dict = Body(...)):
         quantite = int(body.get("quantite") or 1)
     except (TypeError, ValueError):
         raise HTTPException(400, "Hauteur de couche ou quantité illisible.")
-    if not 0.08 <= hauteur <= 0.32:
-        raise HTTPException(400, "Hauteur de couche entre 0,08 et 0,32 mm avec une buse de 0,4.")
+    buse = buse_of(machine)
+    hmin, hmax = (0.04 if buse <= 0.2 else 0.08), max(0.32, round(buse * 0.75, 2))
+    if not hmin <= hauteur <= hmax:
+        fr = lambda x, n: f"{x:.{n}f}".replace(".", ",")
+        raise HTTPException(400, f"Hauteur de couche entre {fr(hmin, 2)} et {fr(hmax, 2)} mm avec une buse de {fr(buse, 1)}.")
     if not 1 <= quantite <= 50:
         raise HTTPException(400, "Quantité entre 1 et 50.")
     resistance = body.get("resistance") or "standard"
@@ -521,7 +624,7 @@ async def slice_start(request: Request, body: dict = Body(...)):
     # Une ligne par couleur du fichier ; « tete » = tête (U1, ZR) ou emplacement AMS (Bambu) visé.
     # Plusieurs couleurs du fichier sur la même tête = elles sont fusionnées. Les têtes choisies sont tassées
     # (T0, T1…) : Vigie réaffecte les têtes réelles au lancement, d'après les couleurs chargées.
-    places = _places(p, fam, bed)
+    places = _places(p, fam, bed, machine)
     n_col = max(1, int(meta.get("couleurs_fichier") or 1))
     fils_req = [dict(f) for f in (body.get("filaments") or []) if isinstance(f, dict)][:n_col] or [{"matiere": "PLA"}]
     if len(fils_req) < n_col:
@@ -537,7 +640,7 @@ async def slice_start(request: Request, body: dict = Body(...)):
     tetes = sorted({f["tete"] for f in fils_req})
     remap = [tetes.index(f["tete"]) + 1 for f in fils_req]          # couleur i du fichier -> filament n°
     par_tete = [next(f for f in fils_req if f["tete"] == t) for t in tetes]
-    filaments = [filament_for(fam, f.get("matiere") or "PLA") for f in par_tete]
+    filaments = [filament_for(fam, f.get("matiere") or "PLA", machine) for f in par_tete]
     plaque, temp_lit, lit = plaque_for(p["id"], fam, filaments)
     over.update(lit)
     couleurs = [f.get("couleur") if re.fullmatch(r"#[0-9A-Fa-f]{6}", str(f.get("couleur") or "")) else None for f in par_tete]
@@ -567,8 +670,9 @@ async def slice_start(request: Request, body: dict = Body(...)):
     return {"job": job}
 
 
-def _places(p: dict, fam: str, bed: dict) -> int:
-    if fam in ("X1C", "A1M"):          # AMS : autant d'emplacements que Vigie en voit (4 par AMS + bobine externe)
+def _places(p: dict, fam: str, bed: dict, machine: str = "") -> int:
+    if fam in ("X1C", "A1M", "BBL") or machine.startswith("Bambu Lab"):
+        # AMS : autant d'emplacements que Vigie en voit (4 par AMS + bobine externe)
         return max(1, len(p.get("slots") or []))
     return bed["tetes"]
 

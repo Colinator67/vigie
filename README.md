@@ -71,7 +71,7 @@ Pour publier une nouvelle version : **[PUBLIER-UNE-MAJ.md](PUBLIER-UNE-MAJ.md)**
 
 | Imprimante | Type dans Vigie | Ce qu'il faut |
 |---|---|---|
-| Bambu Lab X1 / X1-C / P1 / A1 / A1 mini… | Bambu Lab | adresse IP, n° de série et code d'accès (écran de l'imprimante). Pour la caméra de la X1-C : **LAN Only Liveview** |
+| Bambu Lab (toutes : X1, X1E, P1, P2S, A1, A1 mini, H2D, H2S, X2D…) | Bambu Lab | adresse IP, n° de série et code d'accès (écran de l'imprimante). Pour la caméra de la X1-C : **LAN Only Liveview** |
 | Klipper (Snapmaker U1, Voron, …) | Klipper (Moonraker), port 7125 | rien d'autre si Moonraker répond |
 | Démonstration | Démonstration | rien : imprimante simulée pour essayer l'interface |
 

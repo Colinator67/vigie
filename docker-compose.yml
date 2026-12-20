@@ -40,6 +40,7 @@ services:
       - ./trancheur/data:/data
     environment:
       - TZ=${TZ:-Europe/Paris}
+      - VIGIE_PLAQUE_DEFAUT=${VIGIE_PLAQUE_DEFAUT:-}
 
   # Assistant (discussion avec Claude, vérification du plateau par la caméra), port 8791.
   # Il utilise TON compte Claude : connexion une seule fois, voir INSTALLATION.md.

@@ -61,6 +61,25 @@ Tu l'utilises ensuite depuis ton téléphone ou ton PC Windows, avec un simple n
 3. Caméra de la X1-C ou de la P1 : active aussi **LAN Only Liveview** sur l'écran de l'imprimante.
 4. Lance d'abord un **petit fichier** pour vérifier que tout marche.
 
+### Le trancheur intégré
+
+Le trancheur reconnaît **toutes les imprimantes Bambu Lab** connues d'OrcaSlicer : X1 Carbon, X1, X1E, P1S, P1P, P2S,
+A1, A1 mini, H2D, H2D Pro, H2S et X2D, avec des buses de 0,2, 0,4, 0,6 ou 0,8 mm. Il suffit de choisir le bon
+**modèle** en ajoutant l'imprimante dans Vigie. Le diamètre de la buse est lu sur l'imprimante (0,4 si elle ne le
+donne pas). Les modèles que publiera une future version d'Orca apparaîtront d'eux-mêmes.
+
+Il suppose une plaque **PEI texturée** sur chaque imprimante, car c'est elle qui fixe la température du lit.
+- Si toutes tes imprimantes ont une autre plaque, change `VIGIE_PLAQUE_DEFAUT` dans `~/vigie/.env`
+  (`High Temp Plate`, `Cool Plate`, `Engineering Plate` ou `Supertack Plate`), puis tape `docker compose up -d`.
+- Si une seule imprimante est différente, crée le fichier `~/vigie/trancheur/data/machines.json`. La clé est le
+  numéro de l'imprimante dans Vigie (visible dans l'adresse de sa page) :
+
+  ```json
+  { "3": { "plateau": "Cool Plate" }, "5": { "buse": 0.6 } }
+  ```
+
+  Ce fichier est relu à chaque tranchage : pas besoin de redémarrer.
+
 Conseil : dans ta box, réserve une adresse IP fixe à chaque imprimante et au PC Vigie (on dit « bail DHCP statique »).
 Sinon, une adresse peut changer et Vigie perd la machine.
 
