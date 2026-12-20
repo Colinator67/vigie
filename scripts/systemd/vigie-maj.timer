@@ -1,0 +1,10 @@
+[Unit]
+Description=Mise à jour de Vigie chaque nuit à 3 h
+
+[Timer]
+OnCalendar=*-*-* 03:00:00
+RandomizedDelaySec=15min
+Persistent=false
+
+[Install]
+WantedBy=timers.target

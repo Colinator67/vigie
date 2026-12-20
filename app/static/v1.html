@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14181c">
+<title>Vigie</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/style.css?v=0.6.3">
+</head>
+<body>
+<div id="app">
+  <header class="topbar" id="topbar" hidden>
+    <a class="brand" href="#/">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 6 9v4h20V9z" fill="currentColor"/><rect x="9" y="14" width="14" height="4" fill="currentColor" opacity=".55"/><path d="M11 19h10l2 10H9z" fill="currentColor"/></svg>
+      <span>Vigie</span>
+    </a>
+    <nav class="tabs" id="tabs">
+      <a href="#/" data-tab="dash">Imprimantes</a>
+      <a href="#/production" data-tab="production">Production</a>
+      <a href="#/files" data-tab="files">Fichiers</a>
+      <a href="#/stock" data-tab="stock">Stock</a>
+      <a href="#/cameras" data-tab="cameras">Caméras</a>
+      <a href="#/alarms" data-tab="alarms">Alarmes <span class="badge" id="alarm-badge" hidden></span></a>
+      <a href="#/settings" data-tab="settings">Réglages</a>
+    </nav>
+    <span class="conn" id="conn" title="Connexion temps réel"></span>
+  </header>
+  <main id="view" class="view"></main>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+</div>
+<script src="/static/app.js?v=0.6.3"></script>
+<script src="/static/stock.js?v=0.6.3"></script>
+<script src="/static/vp.js?v=0.6.3"></script>
+<script src="/static/prod.js?v=0.6.3"></script>
+<a href="/" onclick="try{localStorage.setItem('vigie2.mode','&quot;normal&quot;')}catch(e){}" style="position:fixed;left:12px;bottom:10px;z-index:9999;font:12px system-ui,sans-serif;color:#9aa4ad;background:rgba(20,24,28,.82);padding:5px 9px;border-radius:7px;text-decoration:none">Revenir à Vigie 2.0</a>
+</body>
+</html>

@@ -1,0 +1,8 @@
+data
+trancheur
+assistant
+scripts
+.git
+.env
+tests
+*.md

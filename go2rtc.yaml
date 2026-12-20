@@ -1,0 +1,9 @@
+# Relais vidéo pour les caméras RTSP (X1-C, caméras IP). Les flux sont ajoutés par Vigie au démarrage.
+api:
+  listen: ":1984"
+rtsp:
+  listen: ""        # pas de serveur RTSP exposé sur le réseau
+webrtc:
+  listen: ":8555"
+log:
+  level: warn

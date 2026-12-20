@@ -1,0 +1,60 @@
+# ---- Données et réglages propres à chaque installation : JAMAIS dans le dépôt ----
+.env
+data/
+*.db
+*.db-shm
+*.db-wal
+backups/
+sauvegarde*/
+sauvegardes*/
+
+# Trancheur : OrcaSlicer (téléchargé par scripts/installer-orca.sh) et tranches
+trancheur/orca/
+trancheur/data/
+*.AppImage
+squashfs-root/
+
+# Assistant : jetons, clé API, historique, photos, journal, connexion Claude
+assistant/cleudes.json
+assistant/cle-api.txt
+assistant/reglages-plateau.json
+assistant/echanges/
+assistant/photos-plateau/
+assistant/*.log
+.claude/
+.claude.json
+claude-config/
+
+# Notifications (sujet ntfy)
+canal.txt
+**/canal.txt
+
+# Certificats et clés
+*.key
+*.pem
+*.p12
+*.pfx
+*.crt
+*.cer
+
+# Journaux, fichiers temporaires, sauvegardes de fichiers
+*.log
+*.avant-*
+*.bak
+*.orig
+*.tmp
+
+# Python / Node
+__pycache__/
+*.pyc
+.venv/
+venv/
+node_modules/
+.pytest_cache/
+
+# Systèmes
+.DS_Store
+Thumbs.db
+.maj-en-pause
+.version-precedente
+.maj.lock

@@ -1,0 +1,9 @@
+{
+  "name": "Vigie — ferme d'impression",
+  "short_name": "Vigie",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#14181c",
+  "theme_color": "#14181c",
+  "icons": [{"src": "/static/icon.svg", "sizes": "any", "type": "image/svg+xml"}]
+}

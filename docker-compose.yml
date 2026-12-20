@@ -1,0 +1,61 @@
+# Vigie : gestion locale de ferme d'impression 3D.
+# Réseau « host » : nécessaire pour la découverte automatique des imprimantes et les caméras WebRTC.
+# Ports utilisés sur le PC : 80 (Vigie), 1984 et 8555 (caméras), 8791 (assistant), 8792 (trancheur).
+# Les réglages propres à ton installation sont dans le fichier .env (voir .env.example).
+services:
+  vigie:
+    build: .
+    image: vigie:local
+    container_name: vigie
+    network_mode: host
+    # NET_ADMIN : pour ajouter au serveur l'adresse IP des imprimantes virtuelles Bambu.
+    cap_add:
+      - NET_ADMIN
+    restart: unless-stopped
+    volumes:
+      - ./data:/data
+    environment:
+      - TZ=${TZ:-Europe/Paris}
+      - VIGIE_GO2RTC=http://127.0.0.1:1984
+      - VIGIE_IP=${VIGIE_IP:-}
+
+  go2rtc:
+    image: alexxit/go2rtc:1.9.4
+    container_name: vigie-go2rtc
+    network_mode: host
+    restart: unless-stopped
+    volumes:
+      - ./go2rtc.yaml:/config/go2rtc.yaml
+
+  # Trancheur intégré (OrcaSlicer 2.4.2 en ligne de commande), port 8792.
+  # OrcaSlicer n'est pas dans le dépôt : scripts/installer-orca.sh le télécharge dans trancheur/orca.
+  trancheur:
+    build: ./trancheur
+    image: vigie-trancheur:local
+    container_name: vigie-trancheur
+    network_mode: host
+    restart: unless-stopped
+    volumes:
+      - ./trancheur/orca:/opt/orca:ro
+      - ./trancheur/data:/data
+    environment:
+      - TZ=${TZ:-Europe/Paris}
+
+  # Assistant (discussion avec Claude, vérification du plateau par la caméra), port 8791.
+  # Il utilise TON compte Claude : connexion une seule fois, voir INSTALLATION.md.
+  assistant:
+    build: ./assistant
+    image: vigie-assistant:local
+    container_name: vigie-assistant
+    network_mode: host
+    restart: unless-stopped
+    volumes:
+      - ./data/assistant:/donnees
+      - ./data/claude:/claude
+    environment:
+      - TZ=${TZ:-Europe/Paris}
+      - ASSISTANT_DATA=/donnees
+      - CLAUDE_CONFIG_DIR=/claude
+      - VIGIE_API_KEY=${VIGIE_API_KEY:-}
+      - VIGIE_PROPRIETAIRE=${VIGIE_PROPRIETAIRE:-}
+      - CLAUDE_MODEL=${CLAUDE_MODEL:-}
